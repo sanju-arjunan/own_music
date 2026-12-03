@@ -1,0 +1,521 @@
+{
+  "info": {
+    "_postman_id": "60fa250a-0f38-47ba-a4bc-866a04af7dad",
+    "name": "Soundwave API",
+    "description": "Happy-path API requests for a local Soundwave installation. Set collection variables first. Authentication uses the HTTP-only authToken cookie; enable Postman's cookie jar for localhost.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000/api" },
+    { "key": "username", "value": "postman-listener" },
+    { "key": "email", "value": "postman-listener@example.com" },
+    { "key": "password", "value": "replace-with-a-local-test-password" },
+    { "key": "newPassword", "value": "replace-with-a-different-test-password" },
+    { "key": "songId", "value": "" },
+    { "key": "playlistId", "value": "" },
+    { "key": "targetUserId", "value": "" }
+  ],
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "pm.test('Request succeeded', function () {",
+          "  pm.expect(pm.response.code).to.be.within(200, 299);",
+          "});"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Setup and authentication",
+      "item": [
+        {
+          "name": "Health check",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/health"
+          }
+        },
+        {
+          "name": "Register listener",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('User registered', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "  pm.expect(pm.response.json().user.id).to.be.a('string');",
+                  "});",
+                  "pm.collectionVariables.set('userId', pm.response.json().user.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{username}}\",\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/auth/register"
+          }
+        },
+        {
+          "name": "Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Login succeeded and returned a user', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().user.id).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "Get profile",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/auth/profile"
+          }
+        },
+        {
+          "name": "Update profile",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{username}}\",\n  \"email\": \"{{email}}\",\n  \"currentPassword\": \"{{password}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/auth/profile"
+          }
+        },
+        {
+          "name": "Change password",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Password changed', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.collectionVariables.set('password', pm.collectionVariables.get('newPassword'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"{{password}}\",\n  \"newPassword\": \"{{newPassword}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/auth/password"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin setup and songs",
+      "description": "Promote the registered account with `npm run promote-admin -- {{email}}`, then use the Admin login request before the administrator requests. Upload audio you own or are authorized to stream.",
+      "item": [
+        {
+          "name": "Admin login",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "Get admin stats",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/admin/stats"
+          }
+        },
+        {
+          "name": "List users",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/admin/users?page=1"
+          }
+        },
+        {
+          "name": "Update user role",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"admin\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/admin/users/{{targetUserId}}/role"
+          }
+        },
+        {
+          "name": "Upload song",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Song uploaded', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "  pm.expect(pm.response.json().song._id).to.be.a('string');",
+                  "});",
+                  "pm.collectionVariables.set('songId', pm.response.json().song._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "title", "value": "Authorized test track", "type": "text" },
+                { "key": "artist", "value": "Test Artist", "type": "text" },
+                { "key": "album", "value": "Test Album", "type": "text" },
+                { "key": "genre", "value": "Jazz", "type": "text" },
+                {
+                  "key": "externalUrl",
+                  "value": "",
+                  "type": "text",
+                  "disabled": true,
+                  "description": "Legacy single-link field. Prefer externalLinks for Spotify and multiple services."
+                },
+                {
+                  "key": "externalLinks",
+                  "value": "",
+                  "type": "text",
+                  "disabled": true,
+                  "description": "Optional JSON array, up to 10 links; each item needs label and secure HTTPS url, e.g. [{\"label\":\"Spotify\",\"url\":\"https://open.spotify.com/track/...\"}]."
+                },
+                {
+                  "key": "audioFile",
+                  "type": "file",
+                  "src": "",
+                  "description": "Optional audio file. Use instead of audioUrl, never alongside it."
+                },
+                {
+                  "key": "audioUrl",
+                  "value": "",
+                  "type": "text",
+                  "disabled": true,
+                  "description": "Alternative to audioFile: direct HTTPS URL to playable audio, not a music-page URL."
+                },
+                {
+                  "key": "duration",
+                  "value": "",
+                  "type": "text",
+                  "disabled": true,
+                  "description": "Optional duration in seconds when using audioUrl."
+                },
+                {
+                  "key": "coverFile",
+                  "type": "file",
+                  "src": "",
+                  "description": "Optional cover image file. Leave empty for default artwork or use coverImageUrl instead."
+                },
+                {
+                  "key": "coverImageUrl",
+                  "value": "",
+                  "type": "text",
+                  "disabled": true,
+                  "description": "Optional secure HTTPS image URL. Use instead of coverFile, not alongside it; omit both for default artwork."
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/songs"
+          }
+        },
+        {
+          "name": "Edit song metadata",
+          "request": {
+            "method": "PUT",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "title", "value": "Authorized test track (edited)", "type": "text" },
+                { "key": "artist", "value": "Test Artist", "type": "text" },
+                { "key": "album", "value": "Test Album", "type": "text" },
+                { "key": "genre", "value": "Jazz", "type": "text" },
+                {
+                  "key": "externalUrl",
+                  "value": "",
+                  "type": "text",
+                  "disabled": true,
+                  "description": "Legacy single-link field; prefer externalLinks."
+                },
+                {
+                  "key": "externalLinks",
+                  "value": "",
+                  "type": "text",
+                  "disabled": true,
+                  "description": "Optional JSON array replacing all service links; up to 10 labeled HTTPS URLs."
+                },
+                {
+                  "key": "audioUrl",
+                  "value": "",
+                  "type": "text",
+                  "disabled": true,
+                  "description": "Optional direct HTTPS audio URL to replace the current audio; use instead of audioFile."
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/songs/{{songId}}"
+          }
+        },
+        {
+          "name": "Replace song files (optional)",
+          "request": {
+            "method": "PUT",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "audioFile",
+                  "type": "file",
+                  "src": "",
+                  "description": "Optional: select a replacement authorized audio file; use instead of audioUrl."
+                },
+                {
+                  "key": "coverFile",
+                  "type": "file",
+                  "src": "",
+                  "description": "Optional: select a replacement cover image."
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/songs/{{songId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Music catalog and discovery",
+      "item": [
+        {
+          "name": "List songs",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/songs"
+          }
+        },
+        {
+          "name": "Get song by ID",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/songs/{{songId}}"
+          }
+        },
+        {
+          "name": "List genres",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/songs/genres"
+          }
+        },
+        {
+          "name": "Search songs",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/songs/search?q=Test&genre=Jazz"
+          }
+        },
+        {
+          "name": "Get music discovery",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/songs/discovery"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Playlists, favourites, and recent plays",
+      "item": [
+        {
+          "name": "Create playlist",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Playlist created', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "  pm.expect(pm.response.json().playlist._id).to.be.a('string');",
+                  "});",
+                  "pm.collectionVariables.set('playlistId', pm.response.json().playlist._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman test playlist\",\n  \"description\": \"Created while testing the API\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/playlists"
+          }
+        },
+        {
+          "name": "List playlists",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/playlists"
+          }
+        },
+        {
+          "name": "Get playlist",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/playlists/{{playlistId}}"
+          }
+        },
+        {
+          "name": "Rename playlist",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman test playlist (edited)\",\n  \"description\": \"Updated by the Postman collection\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/playlists/{{playlistId}}"
+          }
+        },
+        {
+          "name": "Add song to playlist",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"songId\": \"{{songId}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/playlists/{{playlistId}}/songs"
+          }
+        },
+        {
+          "name": "Remove song from playlist",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/playlists/{{playlistId}}/songs/{{songId}}"
+          }
+        },
+        {
+          "name": "Get favourites",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/favourites"
+          }
+        },
+        {
+          "name": "Add favourite",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/favourites/{{songId}}"
+          }
+        },
+        {
+          "name": "Remove favourite",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/favourites/{{songId}}"
+          }
+        },
+        {
+          "name": "Get recently played",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/recently-played"
+          }
+        },
+        {
+          "name": "Record a play",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/recently-played/{{songId}}"
+          }
+        },
+        {
+          "name": "Delete playlist",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/playlists/{{playlistId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Destructive admin cleanup (optional)",
+      "description": "Run only after you have copied the IDs you intend to delete. Song deletion also removes the song from playlists, favourites, and recent history and attempts to remove its Cloudinary files. User deletion requires a different account and must not remove the last administrator.",
+      "item": [
+        {
+          "name": "Delete song",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/songs/{{songId}}"
+          }
+        },
+        {
+          "name": "Delete another user",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/admin/users/{{targetUserId}}"
+          }
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/logout"
+          }
+        }
+      ]
+    }
+  ]
+}
